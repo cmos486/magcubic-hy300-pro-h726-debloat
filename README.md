@@ -159,7 +159,7 @@ adb shell pm list packages -d                                            # revis
 adb shell dumpsys package com.hy.storeos | grep -iE "versionName|codePath|User 0:"
 #   esperado: codePath=/product/app/HY_StoreOs_QZ, versionName=2606150950, User 0: installed=false
 ```
-> ⚠️ En la unidad probada, `com.android.toofifi` **se reactivó solo una vez** después de un reinicio, sin causa identificada. Al volver a desactivarlo aguantó en los siguientes reinicios. Repite la verificación tras unos cuantos arranques.
+> ⚠️ **Después de `pm enable` o `pm disable`, espera unos 15 s y ejecuta `adb shell sync` antes de reiniciar.** Android no guarda el cambio en disco al momento: si reinicias justo después, se puede perder y el paquete vuelve a su estado anterior. Esto explica que, en la unidad probada, `com.android.toofifi` pareciera "reactivarse solo" una vez tras un reinicio. Repite la verificación tras unos cuantos arranques.
 
 **Lo que el Nivel 1 NO arregla:** el backdoor `/system/xbin/hotacksu` sigue ahí, porque está en una partición de solo lectura. Para eso está el Nivel 2.
 
@@ -307,15 +307,40 @@ FLauncher no está en GitHub ni en F-Droid, y su última versión es de 2023.
 adb install -r <app>.apk
 adb shell cmd package set-home-activity me.efesser.flauncher/.MainActivity
 ```
-**Al arrancar seguirá saliendo `magcubicos`.** Está marcado para el arranque directo (`DIRECT_BOOT_AWARE`) y FLauncher no, así que el sistema lo elige en el primer arranque. **No desactives `magcubicos` entero**: también es la pantalla de **ajustes de Wi‑Fi y Bluetooth**. Desactiva solo su actividad de launcher:
+**No desactives `magcubicos` ni su `MainActivity`** (`com.htc.magcubicos/.activity.MainActivity`):
+- Es también la pantalla de **ajustes de Wi‑Fi y Bluetooth**.
+- **Su selector de fuentes es lo único que prepara bien la captura de vídeo de la entrada HDMI en esta ROM.**
+
+FLauncher puede ser la pantalla de inicio con `magcubicos` activo: `set-home-activity` basta. Si en algún arranque sale `magcubicos` como inicio, vuelve a ejecutar el `set-home-activity` de arriba.
 ```
-adb shell "su -c 'pm disable --user 0 com.htc.magcubicos/.activity.MainActivity'"
-# revertir: su -c 'pm enable --user 0 com.htc.magcubicos/.activity.MainActivity'
+# Si la desactivaste siguiendo una versión anterior de esta guía, reactívala:
+adb shell "su -c 'pm enable --user 0 com.htc.magcubicos/.activity.MainActivity'"
 ```
 
-**HDMI:**
-- `com.softwinner.awlivetv/.MainActivity` muestra la entrada, pero no se puede lanzar desde un launcher.
-- Usa el tile **AwSource** (`com.softwinner.awsource/.MainActivity`) de FLauncher. Abre un selector con **HDMI1, HDMI2, HDMI3, CVBS1 y CVBS2**.
+**Entrada HDMI:**
+- **Ábrela desde el selector de fuentes del launcher de fábrica (`magcubicos`).** Ese selector prepara la captura y se la pasa a AwLiveTv.
+- **AwSource** (`com.softwinner.awsource/.MainActivity`) y **AwLiveTv** (`com.softwinner.awlivetv/.MainActivity`) lanzados directamente **no enganchan el vídeo**. El TvServer cambia de fuente, pero se queda en `SOURCE_TYPE_VIDEODEC` con `CurrentTiming: 0` y sin captura. Sí llegan el hotplug, el HDCP y el audio, pero la pantalla se queda en negro o con "sin señal".
+- Desde FLauncher: en **Ajustes → Applications**, sección de apps no TV, añade **MagcubicOS** (`com.htc.magcubicos/.activity.MainActivity`) a una categoría.
+- Si vas a usar mucho el HDMI, puedes poner `magcubicos` como inicio temporalmente:
+  ```
+  adb shell cmd package set-home-activity com.htc.magcubicos/.activity.MainActivity
+  # revertir:
+  adb shell cmd package set-home-activity me.efesser.flauncher/.MainActivity
+  ```
+- Para comprobar si hay captura (con root):
+  ```
+  adb shell "su -c 'lshal debug vendor.aw.homlet.tvsystem.tvserver@1.0::ITvServer/default -t overscan -a dump'" | grep -iE "CurrentSourceType|Timing|Resul"
+  # con imagen: SOURCE_TYPE_HDMI, CurrentTiming distinto de 0 y una resolución (p. ej. 1920x1080)
+  ```
+
+**Qué puerto físico es cada entrada:** el mapeo entre los conectores físicos y las entradas lógicas HDMI1/2/3 no es obvio. Para saber cuál es el tuyo:
+- Mira `adb shell getprop persist.sys.hdmisource`.
+- O mira el `hdmirx_port_id` que aparece en logcat al conectar el cable:
+  ```
+  adb shell logcat -c   # (conecta o reconecta el cable)
+  adb shell logcat -d | grep -E "hpd set state|HDMI Hotplug"
+  ```
+En la unidad de referencia, el puerto usado era **HDMI2**. Si eliges otra entrada, no verás imagen aunque todo lo demás esté bien.
 
 **Obtainium**, una vez el proyector esté en una red controlada:
 ```

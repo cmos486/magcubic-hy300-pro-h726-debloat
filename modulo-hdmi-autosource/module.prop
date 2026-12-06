@@ -1,0 +1,6 @@
+id=hdmi-autosource
+name=HDMI Autosource
+version=v1.0
+versionCode=1
+author=cmos486
+description=Al conectar el cable HDMI abre AwLiveTv en la entrada configurada (por defecto HDMI2) con el mismo intent que el selector de magcubicos; al desconectar vuelve al inicio. Config en /data/adb/hdmi-autosource.conf.

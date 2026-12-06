@@ -309,7 +309,7 @@ adb shell cmd package set-home-activity me.efesser.flauncher/.MainActivity
 ```
 **No desactives `magcubicos` ni su `MainActivity`** (`com.htc.magcubicos/.activity.MainActivity`):
 - Es también la pantalla de **ajustes de Wi‑Fi y Bluetooth**.
-- **Su selector de fuentes es lo único que prepara bien la captura de vídeo de la entrada HDMI en esta ROM.**
+- **Su selector de fuentes es la forma de fábrica de abrir la entrada HDMI con imagen.** Lanza AwLiveTv con el extra `input_source`; más abajo se explica cómo hacerlo sin el launcher.
 
 FLauncher puede ser la pantalla de inicio con `magcubicos` activo: `set-home-activity` basta. Si en algún arranque sale `magcubicos` como inicio, vuelve a ejecutar el `set-home-activity` de arriba.
 ```
@@ -318,9 +318,16 @@ adb shell "su -c 'pm enable --user 0 com.htc.magcubicos/.activity.MainActivity'"
 ```
 
 **Entrada HDMI:**
-- **Ábrela desde el selector de fuentes del launcher de fábrica (`magcubicos`).** Ese selector prepara la captura y se la pasa a AwLiveTv.
-- **AwSource** (`com.softwinner.awsource/.MainActivity`) y **AwLiveTv** (`com.softwinner.awlivetv/.MainActivity`) lanzados directamente **no enganchan el vídeo**. El TvServer cambia de fuente, pero se queda en `SOURCE_TYPE_VIDEODEC` con `CurrentTiming: 0` y sin captura. Sí llegan el hotplug, el HDCP y el audio, pero la pantalla se queda en negro o con "sin señal".
-- Desde FLauncher: en **Ajustes → Applications**, sección de apps no TV, añade **MagcubicOS** (`com.htc.magcubicos/.activity.MainActivity`) a una categoría.
+- **Lo que abre la entrada con imagen es AwLiveTv lanzado con el extra `input_source`.** Es exactamente lo que hace el selector de fuentes de `magcubicos` (`MainActivity.m()`, decompilado):
+  ```
+  adb shell am start -n com.softwinner.awlivetv/.MainActivity -f 0x10008000 --es input_source HDMI2
+  # 0x10008000 = NEW_TASK | CLEAR_TASK. Valores de input_source: HDMI1 / HDMI2 / HDMI3 / CVBS1 / CVBS2
+  ```
+- **Lo que no funciona** es lanzar AwLiveTv **sin** ese extra, ya sea a mano, con `am start` o mediante AwSource. En ese caso AwLiveTv muestra "sin señal" o reabre la última entrada guardada (`settings global input_source_recent_record`), que puede no ser la tuya. El TvServer se queda en `SOURCE_TYPE_VIDEODEC` con `CurrentTiming: 0`, aunque llegan el hotplug, el HDCP y el audio.
+- Formas cómodas de abrirla:
+  - **Automático al conectar el cable:** módulo Magisk [`modulo-hdmi-autosource/`](modulo-hdmi-autosource/), descrito más abajo.
+  - **Icono "HDMI" en FLauncher:** APK mínima [`apk-hdmi-shortcut/`](apk-hdmi-shortcut/). Es una actividad sin interfaz que lanza el intent de arriba y se cierra. Compílala con `ANDROID_SDK=<ruta> ./build.sh` (necesita build-tools 34 y platform 34) e instálala con `adb install HDMI-shortcut.apk`. Para otra entrada, cambia `INPUT` en `OpenHdmiActivity.java`.
+  - **Selector de `magcubicos`:** en FLauncher, **Ajustes → Applications**, sección de apps no TV, añade **MagcubicOS** (`com.htc.magcubicos/.activity.MainActivity`).
 - Si vas a usar mucho el HDMI, puedes poner `magcubicos` como inicio temporalmente:
   ```
   adb shell cmd package set-home-activity com.htc.magcubicos/.activity.MainActivity
@@ -341,6 +348,26 @@ adb shell "su -c 'pm enable --user 0 com.htc.magcubicos/.activity.MainActivity'"
   adb shell logcat -d | grep -E "hpd set state|HDMI Hotplug"
   ```
 En la unidad de referencia, el puerto usado era **HDMI2**. Si eliges otra entrada, no verás imagen aunque todo lo demás esté bien.
+
+**Módulo `hdmi-autosource` (opcional, root):** al conectar el cable abre la entrada configurada; al desconectarlo vuelve al inicio.
+- **Señal que usa:** el hotplug HDMI no aparece en `/sys` (`extcon` solo informa CVBS). El script escucha `logcat -b main -s AwAudioManagerPolicy` y reacciona a `HDMI Hotplug (BOOT): portId=N, connected=true|false`.
+- **Comportamiento:**
+  - Debounce de 5 s.
+  - No relanza AwLiveTv si ya está delante.
+  - Al desconectar, vuelve al inicio solo si AwLiveTv está delante.
+- **Instalación** (es un módulo aparte de `hy300-clean`, para poder desactivarlo por separado):
+  ```
+  adb push modulo-hdmi-autosource/module.prop modulo-hdmi-autosource/service.sh /data/local/tmp/
+  adb shell su -c 'mkdir -p /data/adb/modules/hdmi-autosource'
+  adb shell su -c 'cp /data/local/tmp/module.prop /data/local/tmp/service.sh /data/adb/modules/hdmi-autosource/'
+  adb shell su -c 'chmod 755 /data/adb/modules/hdmi-autosource/service.sh'
+  # reinicia; para desactivarlo: su -c 'touch /data/adb/modules/hdmi-autosource/disable' y reinicia
+  ```
+- **Configuración opcional** en `/data/adb/hdmi-autosource.conf` (ver `hdmi-autosource.conf.example`):
+  - `INPUT` y `PORT`: entrada que se abre y su `portId`.
+  - `DEBOUNCE`.
+  - `HOME_ON_UNPLUG`.
+  - `VERBOSE=1`: registra en `/data/local/tmp/hdmi-autosource.log`.
 
 **Obtainium**, una vez el proyector esté en una red controlada:
 ```

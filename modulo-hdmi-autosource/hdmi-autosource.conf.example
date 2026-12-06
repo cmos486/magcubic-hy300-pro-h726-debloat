@@ -1,0 +1,7 @@
+# Copiar a /data/adb/hdmi-autosource.conf y reiniciar (o matar el proceso del servicio).
+INPUT=HDMI2
+PORT=2
+DEBOUNCE=5
+HOME_ON_UNPLUG=1
+VERBOSE=1
+OPEN_ON_BOOT=1

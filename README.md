@@ -364,10 +364,12 @@ En la unidad de referencia, el puerto usado era **HDMI2**. Si eliges otra entrad
   # reinicia; para desactivarlo: su -c 'touch /data/adb/modules/hdmi-autosource/disable' y reinicia
   ```
 - **Configuración opcional** en `/data/adb/hdmi-autosource.conf` (ver `hdmi-autosource.conf.example`):
-  - `INPUT` y `PORT`: entrada que se abre y su `portId`.
-  - `DEBOUNCE`.
-  - `HOME_ON_UNPLUG`.
-  - `VERBOSE=1`: registra en `/data/local/tmp/hdmi-autosource.log`.
+  - `INPUT` y `PORT` (por defecto `HDMI2` y `2`): entrada que se abre y su `portId` en el log.
+  - `DEBOUNCE` (por defecto `5`): segundos durante los que se ignora un evento repetido con el mismo estado.
+  - `HOME_ON_UNPLUG` (por defecto `1`): al desconectar el cable, vuelve al inicio si AwLiveTv está delante.
+  - `OPEN_ON_BOOT` (por defecto `1`): si al arrancar el cable ya estaba conectado, abre la entrada. El hotplug ocurre antes de que arranque el servicio, así que lo busca en el buffer de logcat.
+  - `HOME_ON_BOOT` (por defecto `1`): si al arrancar no hay cable y `magcubicos` está delante, lanza `HOME` para que salga el inicio configurado (FLauncher). Solo actúa una vez, en el arranque, así que no interfiere con el uso manual del selector de `magcubicos`.
+  - `VERBOSE` (por defecto `0`): con `1` registra en `/data/local/tmp/hdmi-autosource.log`.
 
 **Obtainium**, una vez el proyector esté en una red controlada:
 ```

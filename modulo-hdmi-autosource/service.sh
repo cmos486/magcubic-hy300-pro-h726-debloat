@@ -13,6 +13,7 @@ PORT=2               # portId del log que corresponde a esa entrada
 DEBOUNCE=5           # segundos: ignora eventos repetidos dentro de esta ventana
 HOME_ON_UNPLUG=1     # 1 = al desconectar, volver al inicio si AwLiveTv esta delante
 OPEN_ON_BOOT=1       # 1 = al arrancar, abrir la entrada si el cable ya estaba conectado
+HOME_ON_BOOT=1       # 1 = al arrancar sin cable, si magcubicos esta delante, lanzar HOME
 VERBOSE=0            # 1 = registrar en $LOG
 
 [ -f "$CONF" ] && . "$CONF"
@@ -52,7 +53,13 @@ if [ "${OPEN_ON_BOOT:-1}" = 1 ]; then
   boot_ev=$(logcat -b main -d -v brief -s AwAudioManagerPolicy:D 2>/dev/null | grep "HDMI Hotplug" | grep "portId=$PORT," | tail -n 1)
   case "$boot_ev" in
     *"connected=true"*) log "boot: cable ya conectado"; open_hdmi ;;
-    *) log "boot: sin cable (o sin evento en el buffer)" ;;
+    *) log "boot: sin cable (o sin evento en el buffer)"
+       # magcubicos se pone delante en el arranque (DIRECT_BOOT_AWARE) aunque el home sea otro.
+       # Solo aqui, una vez al arrancar: si esta delante, lanzar HOME para que salga el home real.
+       if [ "${HOME_ON_BOOT:-1}" = 1 ] && dumpsys activity activities 2>/dev/null | grep -m1 topResumedActivity | grep -q com.htc.magcubicos; then
+         log "boot: magcubicos delante, lanzo HOME"
+         am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1
+       fi ;;
   esac
 fi
 
